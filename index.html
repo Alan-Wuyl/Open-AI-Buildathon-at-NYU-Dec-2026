@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Event Surplus Pickup</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f6f5ed;color:#17382c;font:16px/1.5 system-ui,sans-serif}main{max-width:760px;margin:auto;padding:32px 18px}h1{font-size:clamp(36px,8vw,64px);margin:0}h2{margin:0 0 14px}header{margin-bottom:24px}.panel,li{background:white;border:1px solid #ccd7c9;border-radius:16px;padding:18px;margin:12px 0}form{display:grid;gap:12px}.fields{display:grid;grid-template-columns:1fr 1fr;gap:12px}label{display:grid;gap:4px}input,button{font:inherit;border-radius:8px;padding:8px 12px}input{width:100%;border:1px solid #809889}button{border:0;background:#165740;color:white;cursor:pointer;justify-self:start}ul{padding:0;list-style:none}li p{margin:4px 0 12px}small{color:#405f50}.metric{font-weight:bold}@media(max-width:440px){.fields{grid-template-columns:1fr}}
+</style>
+<main><header><small>SDG 12.5 · Waste Reduction</small><h1>Event Surplus Pickup</h1><p>List leftover event supplies so others can pick them up before the venue closes.</p></header>
+<section class="panel"><h2>List supplies</h2><form id="form"><label>Item name<input name="item" placeholder="e.g., unused notebooks" maxlength="80" required></label><div class="fields"><label>Quantity<input name="quantity" type="number" min="1" max="10000" required></label><label>Pickup deadline<input name="deadline" type="time" required></label></div><label>Pickup location<input name="location" placeholder="e.g., check-in desk by the entrance" maxlength="100" required></label><button>Post listing</button></form></section>
+<section><h2>Supply listings</h2><p class="metric" id="metric" aria-live="polite"></p><ul id="list"></ul></section>
+<small>Demo version. Listings are saved in this browser. Use the same device for the full pickup flow.</small></main>
+<script>
+const key = 'closing-relay-v1';
+const form = document.querySelector('#form');
+const list = document.querySelector('#list');
+const metric = document.querySelector('#metric');
+let records = JSON.parse(localStorage.getItem(key) || '[]');
+const statuses = ['Available', 'Claimed', 'Picked up'];
+function update() {
+  localStorage.setItem(key, JSON.stringify(records));
+  render();
+}
+function render() {
+  list.replaceChildren();
+  const handedOver = records.filter(record => record.stage === 2)
+    .reduce((total, record) => total + record.quantity, 0);
+  metric.textContent = handedOver + (handedOver === 1 ? ' item picked up' : ' items picked up');
+  if (!records.length) {
+    const empty = document.createElement('li');
+    empty.textContent = 'Post a listing to make supplies available for pickup.';
+    list.append(empty);
+  }
+  for (const record of records) {
+    const row = document.createElement('li');
+    const title = document.createElement('strong');
+    title.textContent = record.item + ' × ' + record.quantity;
+    const details = document.createElement('p');
+    details.textContent = statuses[record.stage] + ' · ' + record.location + ' · Pick up by ' + record.deadline;
+    row.append(title, details);
+    if (record.stage < 2) {
+      const action = document.createElement('button');
+      action.textContent = record.stage === 0 ? 'Claim all items' : 'Confirm pickup';
+      action.addEventListener('click', () => {
+        record.stage += 1;
+        update();
+      });
+      row.append(action);
+    }
+    list.append(row);
+  }
+}
+form.addEventListener('submit', event => {
+  event.preventDefault();
+  const fields = Object.fromEntries(new FormData(form));
+  if (!fields.item.trim() || !fields.location.trim()) {
+    (fields.item.trim() ? form.elements.location : form.elements.item).focus();
+    return;
+  }
+  records.unshift({...fields, item: fields.item.trim(), location: fields.location.trim(), quantity: Number(fields.quantity), stage: 0});
+  update();
+});
+render();
+</script></html>

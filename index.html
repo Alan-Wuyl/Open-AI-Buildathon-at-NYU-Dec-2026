@@ -14,14 +14,17 @@ const list = document.querySelector('#list');
 const metric = document.querySelector('#metric');
 let records = JSON.parse(localStorage.getItem(key) || '[]');
 const statuses = ['Available', 'Claimed', 'Picked up'];
+
+function pickedUpCount(record) {
+  return record.pickedUp ?? (record.stage === 2 ? record.quantity : 0);
+}
 function update() {
   localStorage.setItem(key, JSON.stringify(records));
   render();
 }
 function render() {
   list.replaceChildren();
-  const handedOver = records.filter(record => record.stage === 2)
-    .reduce((total, record) => total + record.quantity, 0);
+  const handedOver = records.reduce((total, record) => total + pickedUpCount(record), 0);
   metric.textContent = handedOver + (handedOver === 1 ? ' item picked up' : ' items picked up');
   if (!records.length) {
     const empty = document.createElement('li');
@@ -33,16 +36,44 @@ function render() {
     const title = document.createElement('strong');
     title.textContent = record.item + ' × ' + record.quantity;
     const details = document.createElement('p');
-    details.textContent = statuses[record.stage] + ' · ' + record.location + ' · Pick up by ' + record.deadline;
+    const pickedUp = pickedUpCount(record);
+    const remaining = record.quantity - pickedUp;
+    details.textContent = statuses[record.stage] + ' · ' + pickedUp + ' picked up · '
+      + remaining + ' remaining · ' + record.location + ' · Pick up by ' + record.deadline;
     row.append(title, details);
-    if (record.stage < 2) {
-      const action = document.createElement('button');
-      action.textContent = record.stage === 0 ? 'Claim all items' : 'Confirm pickup';
-      action.addEventListener('click', () => {
-        record.stage += 1;
+
+    if (record.stage === 0) {
+      const claim = document.createElement('button');
+      claim.textContent = 'Claim remaining items';
+      claim.addEventListener('click', () => {
+        record.stage = 1;
         update();
       });
-      row.append(action);
+      row.append(claim);
+    }
+
+    if (record.stage !== 0 || pickedUp > 0) {
+      const pickupForm = document.createElement('form');
+      const label = document.createElement('label');
+      const quantity = document.createElement('input');
+      quantity.type = 'number';
+      quantity.min = pickedUp > 0 ? '0' : '1';
+      quantity.max = String(record.quantity);
+      quantity.required = true;
+      quantity.value = String(record.stage === 1 ? record.quantity : pickedUp);
+      label.textContent = 'Total quantity picked up';
+      label.append(quantity);
+      const save = document.createElement('button');
+      save.textContent = record.stage === 1 ? 'Confirm pickup' : 'Update pickup quantity';
+      pickupForm.append(label, save);
+      pickupForm.addEventListener('submit', event => {
+        event.preventDefault();
+        if (!quantity.reportValidity()) return;
+        record.pickedUp = quantity.valueAsNumber;
+        record.stage = record.pickedUp === record.quantity ? 2 : 0;
+        update();
+      });
+      row.append(pickupForm);
     }
     list.append(row);
   }

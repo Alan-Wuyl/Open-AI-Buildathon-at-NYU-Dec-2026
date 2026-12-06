@@ -1,5 +1,7 @@
 # OpenAI Buildathon at NYU
 
+[Chinese edition](README%28CN%29.md)
+
 December 5, 2026. This repository collects the prototypes and the final team application built around UN Sustainable Development Goal 12.3, reducing food waste.
 
 | Project | What it does |
